@@ -20,6 +20,8 @@ import sys
 import threading
 import time
 
+from . import external
+
 FORGET = 5.0  # seconds the ROS graph may still show the nodes of a launch that ended
 
 
@@ -102,7 +104,8 @@ class Manager:
             other = self.busy(entry.group)
             if other:
                 return False, f'{other.entry.name} is {other.phase}'
-            if self.state(name) == 'external':
+            if self.state(name) == 'external' or (
+                    entry.stop_external and external.find(entry.base, self.namespace)):
                 return False, 'started outside the launch manager'
             values = {}
             for option in entry.options:
@@ -156,7 +159,7 @@ class Manager:
             active = self.active.get(name)
             if not active:
                 if self.state(name) == 'external':
-                    return False, 'started outside the launch manager: stop it there'
+                    return self._stop_other(self.config.entries[name])
                 return True, 'already stopped'
             if active.phase == 'stopping':
                 return True, f'stopping {name}'
@@ -164,6 +167,26 @@ class Manager:
             active.cancel = True
         threading.Thread(target=self._stop, args=(active,), daemon=True).start()
         return True, f'stopping {name}'
+
+    def _stop_other(self, entry):
+        """Stop a launch that was started outside the manager. The lock is held."""
+        if not entry.stop_external:
+            return False, 'started outside the launch manager: stop it there'
+        pids = external.find(entry.base, self.namespace)
+        if not pids:
+            return False, 'started outside the launch manager: no matching process found'
+        self.failed.pop(entry.name, None)
+        self.active[entry.name] = active = _Active(entry, {})
+        active.phase = 'stopping'
+
+        def run():
+            for hook in entry.before_stop:
+                self.run_hook(hook)
+            why = external.stop(pids, entry.stop_timeout)
+            self._end(active, why)
+
+        threading.Thread(target=run, daemon=True).start()
+        return True, f'stopping {entry.name}, which was started outside the manager'
 
     def _stop(self, active):
         for hook in active.entry.before_stop:

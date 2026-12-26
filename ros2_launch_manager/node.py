@@ -200,6 +200,8 @@ class LaunchManagerNode(Node):
                 values.append(KeyValue(key=f'value:{option.name}', value=chosen))
                 values += [KeyValue(key=f'choice:{option.name}', value=v) for v in option.values()]
             values.append(KeyValue(key='group', value=entry.group))
+            if state == 'external' and entry.stop_external:
+                values.append(KeyValue(key='stoppable', value='true'))
             active = self.manager.active.get(name)
             if active:
                 values.append(KeyValue(key='log', value=active.log))

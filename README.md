@@ -133,7 +133,9 @@ In `~/state`, `hardware_id` is `entry`, `guard` or `upload`.
   Values: `state`, `group`, `value:<option>`, `choice:<option>` (once per choice), `log`, `running:<option>`.
 - Guard: `message` is `ok`, `warn`, `block` or `unknown`. Values: `value`, `on_unknown`.
 
-`external` means that the ready node exists but this manager did not start it.
+`external` means that the ready node exists but this manager did not start it. With `stop_external`, the value
+`stoppable` is `true`, and `false` on `~/<entry>` stops it: the manager runs `before_stop`, then sends SIGINT and,
+if needed, SIGTERM to the `ros2 launch <package> <file>` process. `~/stop` stops only what the manager started.
 
 ## Configuration
 
@@ -172,6 +174,7 @@ Start the file with `/**:` so that it loads in any namespace and with any node n
 | `autostart` | `false` | start with the manager |
 | `start_topic`, `stop_topic` | | `std_msgs/Bool`; acts on a change from false to true |
 | `stop_timeout` | `30.0` | seconds before the next, stronger signal |
+| `stop_external` | `false` | also stop this launch when something else started it (same user only) |
 
 ### Option: `<entry>.<option>.…`
 

@@ -113,6 +113,8 @@ class Entry:
     stop_topic: str = ''
     stop_timeout: float = 30.0
     group: str = 'default'
+    stop_external: bool = False
+    base: list = _field(default_factory=list)  # The command without arguments.
 
 
 @dataclass
@@ -214,6 +216,7 @@ def _entry(params, name, hooks, guards):
     if launch:
         command = ['ros2', 'launch', *launch]
     entry = Entry(name, [str(part) for part in [*command, *args]])
+    entry.base = [str(part) for part in command]
     for option in s.take('options', [], list):
         if not NAME.fullmatch(option):
             raise ConfigError(f'{name}.options: {option!r} is not a usable name')
@@ -234,7 +237,8 @@ def _entry(params, name, hooks, guards):
     for key, kind in (
             ('ready_node', str), ('ready_after', float), ('restart', str),
             ('max_restarts', int), ('autostart', bool), ('start_topic', str),
-            ('stop_topic', str), ('stop_timeout', float), ('group', str)):
+            ('stop_topic', str), ('stop_timeout', float), ('group', str),
+            ('stop_external', bool)):
         setattr(entry, key, s.take(key, getattr(entry, key), kind))
     for key in ('before_start', 'before_stop', 'after_stop'):
         used = s.take(key, [], list)

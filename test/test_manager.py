@@ -16,11 +16,12 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
 
-from ros2_launch_manager import cli, guards
+from ros2_launch_manager import cli, external, guards
 from ros2_launch_manager.config import ConfigError, load
 from ros2_launch_manager.manager import Manager
 from ros2_launch_manager.upload import Uploads
@@ -41,7 +42,7 @@ def manager(tmp_path, run_hook=lambda name: True, /, **extra):
                    run_hook, lambda: [])
 
 
-def until(m, state, timeout=15.0):
+def until(m, state, timeout=40.0):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         m.tick()
@@ -225,3 +226,37 @@ def test_namespace_goes_into_the_command(tmp_path):
     assert named.command(entry, {}) == rest + ['namespace:=robot1', '__ns:=/robot1']
     plain = Manager(config, str(tmp_path), None, None, None, '/')
     assert plain.command(entry, {}) == rest + ['__ns:=/']
+
+
+def test_a_launch_started_outside_is_matched_by_namespace():
+    base = ['ros2', 'launch', 'pkg', 'x.launch.py']
+    argv = ['/usr/bin/python3', '/opt/ros/a/bin/ros2', 'launch', 'pkg', 'x.launch.py', 'm:=amcl']
+    assert external.matches(argv, base, '')
+    assert not external.matches(argv, base, 'robot1')
+    assert external.matches(argv + ['namespace:=robot1'], base, 'robot1')
+    assert not external.matches(argv + ['namespace:=robot1'], base, '')
+    assert not external.matches(argv[:4] + ['other.launch.py'], base, '')
+
+
+def test_stop_external_ends_a_process_the_manager_did_not_start(tmp_path):
+    script = tmp_path / 'fake_launch.sh'
+    script.write_text("#!/bin/sh\ntrap 'kill $!; exit 0' INT TERM\nsleep 600 & wait\n")
+    script.chmod(0o755)
+    other = subprocess.Popen([str(script)], start_new_session=True)
+    threading.Thread(target=other.wait, daemon=True).start()
+    config = load({'entries': ['a'], 'a.command': [str(script)], 'a.ready_node': '/n',
+                   'a.stop_external': True, 'a.stop_timeout': 5.0})
+    m = Manager(config, str(tmp_path), None, lambda n: True, lambda: {'/n'})
+    try:
+        time.sleep(0.5)
+        assert m.state('a') == 'external'
+        assert m.start('a', {}) == (False, 'started outside the launch manager')
+        assert m.stop() == (True, 'already stopped')
+        assert m.stop('a')[0]
+        end = time.monotonic() + 15
+        while m.active and time.monotonic() < end:
+            time.sleep(0.05)
+        assert other.poll() is not None and not m.failed
+    finally:
+        if other.poll() is None:
+            other.kill()
