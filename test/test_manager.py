@@ -156,6 +156,16 @@ def test_a_guard_blocks_warns_ignores_and_goes_unknown(tmp_path):
     assert guards.read_file(rule)[0] == 'unknown'
 
 
+def test_a_guard_reports_the_fields_it_is_asked_for(tmp_path):
+    state = tmp_path / 'battery.json'
+    state.write_text('{"level": 0.5, "status": 1}')
+    extra = {'guards': ['battery'], 'battery__source': 'file', 'battery__path': str(state),
+             'battery__field': 'level', 'battery__report': ['status', 'missing']}
+    rule = manager(tmp_path, **extra).config.guards['battery']
+    guards.read_file(rule)
+    assert rule.data == {'status': 1}
+
+
 def test_config_errors_name_the_parameter():
     with pytest.raises(ConfigError, match='demo.typo'):
         load(params(demo__typo=1))

@@ -88,6 +88,8 @@ class Guard:
     block_values: list = _field(default_factory=list)
     ignore_field: str = ''
     ignore_values: list = _field(default_factory=list)
+    report: list = _field(default_factory=list)
+    data: dict = _field(default_factory=dict)  # the reported fields, from the last read
     max_age: float = 10.0
     on_unknown: str = 'warn'
     on_block: str = 'warn'
@@ -187,6 +189,7 @@ def _guard(params, name, sources):
             ('topic', str), ('type', str), ('field', str), ('path', str), ('command', list),
             ('warn_below', float), ('block_below', float), ('warn_above', float),
             ('block_above', float), ('warn_values', list), ('block_values', list),
+            ('report', list),
             ('max_age', float), ('on_unknown', str), ('on_block', str), ('timeout', float)):
         setattr(guard, key, s.take(key, getattr(guard, key), kind))
     guard.ignore_field = s.take('ignore_if.field', '', str)

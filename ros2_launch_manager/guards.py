@@ -33,7 +33,12 @@ def pick(data, path):
 
 
 def judge(rule, data):
-    """Return (level, value) for a message or a parsed file."""
+    """Return (level, value) for a message or a parsed file, and keep the fields to report."""
+    for path in rule.report:
+        try:
+            rule.data[path] = pick(data, path)
+        except (KeyError, AttributeError, TypeError):
+            pass
     try:
         value = pick(data, rule.field)
         if rule.ignore_field and pick(data, rule.ignore_field) in rule.ignore_values:

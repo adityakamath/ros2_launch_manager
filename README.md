@@ -131,7 +131,7 @@ In `~/state`, `hardware_id` is `entry`, `guard` or `upload`.
 
 - Entry: `message` is the state (`stopped`, `starting`, `running`, `stopping`, `external`) or the reason of a failure.
   Values: `state`, `group`, `value:<option>`, `choice:<option>` (once per choice), `log`, `running:<option>`.
-- Guard: `message` is `ok`, `warn`, `block` or `unknown`. Values: `value`, `on_unknown`.
+- Guard: `message` is `ok`, `warn`, `block` or `unknown`. Values: `value`, `on_unknown`, `data:<field>` for each field in `report`.
 
 `external` means that the ready node exists but this manager did not start it. With `stop_external`, the value
 `stoppable` is `true`, and `false` on `~/<entry>` stops it: the manager runs `before_stop`, then sends SIGINT and,
@@ -202,6 +202,7 @@ A guard returns `ok`, `warn`, `block` or `unknown`. `block` refuses a start.
 | `source` | `topic` (`topic`, `type`, `field`), `file` (JSON: `path`, `field`), `command` (exit 0 ok, 1 warn, else block) |
 | `warn_below`, `block_below`, `warn_above`, `block_above`, `warn_values`, `block_values` | limits |
 | `ignore_if.field`, `ignore_if.values` | ignore the limits, for example while a battery charges |
+| `report` | more fields of the message or file to publish, for a user interface |
 | `max_age` | older data is `unknown` (default 10 s) |
 | `on_unknown` | `ignore`, `warn` (default) or `block` |
 | `on_block` | `warn` (default) or `stop`, which stops a running entry |

@@ -210,11 +210,13 @@ class LaunchManagerNode(Node):
                 level=DiagnosticStatus.ERROR if why else DiagnosticStatus.OK,
                 name=name, hardware_id='entry', message=why or state, values=values))
         for name, rule in self.config.guards.items():
+            rule.data.clear()  # A read that fails must not leave old fields.
             level, value = self.read_guard(name)
             message.status.append(DiagnosticStatus(
                 level=LEVELS[level], name=name, hardware_id='guard', message=level,
                 values=[KeyValue(key='value', value='' if value is None else str(value)),
-                        KeyValue(key='on_unknown', value=rule.on_unknown)]))
+                        KeyValue(key='on_unknown', value=rule.on_unknown)]
+                + [KeyValue(key=f'data:{k}', value=str(v)) for k, v in rule.data.items()]))
         self.state.publish(message)
 
 
