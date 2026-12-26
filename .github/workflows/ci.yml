@@ -24,7 +24,7 @@ jobs:
         run: |
           apt-get update
           apt-get upgrade -y
-          rosdep update
+          rosdep update --include-eol-distros  # Kilted is end of life
           rosdep install --from-paths src -y --ignore-src --rosdistro ${{ matrix.ros_distro }}
 
       - name: Build and test
