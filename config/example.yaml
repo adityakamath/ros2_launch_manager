@@ -1,0 +1,39 @@
+# Try it:
+#   ros2 run ros2_launch_manager manager --ros-args --params-file example.yaml
+#   ros2 service call /launch_manager/demo std_srvs/srv/SetBool "{data: true}"
+# Only `entries` and one `launch` or `command` for each entry are necessary.
+# /**: loads the file in any namespace.
+/**:
+  ros__parameters:
+    entries: [demo]
+    demo:
+      launch: [demo_nodes_cpp, talker_listener_launch.py]
+      ready_node: talker
+
+    # An entry with a choice that becomes a launch argument, a guard and two hooks:
+    #
+    # entries: [demo, navigation]
+    # navigation:
+    #   launch: [my_bringup, navigation.launch.py]
+    #   args: ["namespace:={namespace}"]    # the namespace of the manager
+    #   options: [map]
+    #   map:
+    #     dirs_in: ~/maps             # each folder with map.yaml is a choice
+    #     required_file: map.yaml
+    #     upload:                     # optional: accept new folders on ~/upload
+    #       files: [map.yaml, map.pgm]
+    #   group: default                # one entry of a group runs at a time
+    #   guards: [battery]
+    #   before_stop: [estop]
+    #
+    # hooks: [estop]
+    # estop: {service: emergency_stop, type: set_bool, value: true}
+    #
+    # guards: [battery]
+    # battery:
+    #   source: topic                 # topic, file, command or a plug-in
+    #   topic: battery_state
+    #   type: sensor_msgs/msg/BatteryState
+    #   field: percentage
+    #   warn_below: 0.25
+    #   block_below: 0.10

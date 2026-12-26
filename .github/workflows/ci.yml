@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: colcon test (ros:${{ matrix.ros_distro }})
+    strategy:
+      fail-fast: false
+      matrix:
+        ros_distro: [lyrical, kilted, jazzy]
+    runs-on: ubuntu-latest
+    container: ros:${{ matrix.ros_distro }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/ros2_launch_manager
+
+      # The ros:<distro> image can be older than the apt repo, so upgrade it first.
+      - name: Install ROS dependencies
+        run: |
+          apt-get update
+          apt-get upgrade -y
+          rosdep update
+          rosdep install --from-paths src -y --ignore-src --rosdistro ${{ matrix.ros_distro }}
+
+      - name: Build and test
+        shell: bash
+        run: |
+          source /opt/ros/${{ matrix.ros_distro }}/setup.bash
+          colcon build
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
+
+  macos:
+    name: unit tests (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # These tests need no ROS. Tests that do are skipped.
+      - run: pip install pytest && PYTHONPATH=. pytest test
