@@ -135,7 +135,7 @@ In `~/state`, `hardware_id` is `entry`, `guard` or `upload`.
 
 `external` means that the ready node exists but this manager did not start it. With `stop_external`, the value
 `stoppable` is `true`, and `false` on `~/<entry>` stops it: the manager runs `before_stop`, then sends SIGINT and,
-if needed, SIGTERM to the `ros2 launch <package> <file>` process. `~/stop` stops only what the manager started.
+if needed, SIGTERM and SIGKILL to the `ros2 launch <package> <file>` process and all processes below it. `~/stop` stops only what the manager started.
 
 ## Configuration
 

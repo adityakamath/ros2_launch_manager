@@ -50,24 +50,63 @@ def find(base, namespace):
     return found
 
 
+def tree(pids, groups=()):
+    """Return these processes, the members of these process groups, and all their descendants."""
+    listing = subprocess.run(
+        ['ps', '-axo', 'pid=,ppid=,pgid='], capture_output=True, text=True).stdout
+    children, found = {}, list(pids)
+    for line in listing.splitlines():
+        pid, parent, group = (int(part) for part in line.split())
+        children.setdefault(parent, []).append(pid)
+        if group in groups and pid not in found:
+            found.append(pid)
+    for pid in found:  # The list grows while it is read.
+        found += [child for child in children.get(pid, []) if child not in found]
+    return found
+
+
 def alive(pid):
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
+    # An ended process that nobody collected (a zombie) is not running.
+    try:
+        with open(f'/proc/{pid}/stat') as stream:
+            return stream.read().rsplit(')', 1)[1].split()[0] != 'Z'
+    except ProcessLookupError:
+        return False
+    except FileNotFoundError:
+        return not os.path.isdir('/proc')  # macOS has no /proc.
+
+
+def group_of(pid):
+    try:
+        return os.getpgid(pid)
+    except ProcessLookupError:
+        return None
 
 
 def stop(pids, timeout):
     """
-    Interrupt the launches, then terminate them; return why that failed, or an empty text.
+    End the launches with all their processes; return why that failed, or an empty text.
 
-    Never SIGKILL: that would leave the nodes of a launch running without their parent.
+    The signals go to the launch and to everything below it, as Ctrl-C in a terminal does.
+    The list only grows: a node that loses its parent is no longer below it, and a launch can
+    start a node again while it stops. A launch that leads its process group, as one from a
+    terminal does, also owns the whole group.
     """
-    for sig, wait in ((signal.SIGINT, timeout), (signal.SIGTERM, 10.0)):
-        for pid in pids:
+    groups = {pid for pid in pids if group_of(pid) == pid and pid != os.getpgrp()}
+    targets = set(tree(pids, groups))
+
+    def running():
+        targets.update(tree([pid for pid in targets if alive(pid)], groups))
+        return [pid for pid in targets if alive(pid)]
+
+    for sig, wait in ((signal.SIGINT, timeout), (signal.SIGTERM, 10.0), (signal.SIGKILL, 5.0)):
+        for pid in running():
             try:
                 os.kill(pid, sig)
             except ProcessLookupError:
@@ -76,7 +115,7 @@ def stop(pids, timeout):
                 return f'process {pid} belongs to another user'
         end = time.monotonic() + wait
         while time.monotonic() < end:
-            if not any(alive(pid) for pid in pids):
+            if not running():
                 return ''
-            time.sleep(0.1)
+            time.sleep(0.2)
     return 'the launch did not stop'

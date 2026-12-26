@@ -26,6 +26,7 @@ from ros2_launch_manager.config import ConfigError, load
 from ros2_launch_manager.manager import Manager
 from ros2_launch_manager.upload import Uploads
 
+alive = external.alive
 SLEEP = [sys.executable, '-c', 'import time; time.sleep(60)']
 
 
@@ -50,19 +51,6 @@ def until(m, state, timeout=40.0):
             return True
         time.sleep(0.05)
     return False
-
-
-def alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    # In a container without an init process, an ended orphan stays as a zombie.
-    try:
-        with open(f'/proc/{pid}/stat') as stream:
-            return stream.read().rsplit(')', 1)[1].split()[0] != 'Z'
-    except FileNotFoundError:
-        return True
 
 
 def test_start_and_stop(tmp_path):
@@ -265,3 +253,34 @@ def test_stop_external_ends_a_process_the_manager_did_not_start(tmp_path):
     finally:
         if other.poll() is None:
             other.kill()
+
+
+def test_stop_external_leaves_no_child_when_the_launch_ignores_the_signal(tmp_path):
+    script = tmp_path / 'deaf_launch.sh'
+    pid_file = tmp_path / 'child'
+    script.write_text("#!/bin/sh\ntrap '' INT\n"
+                      f'sleep 600 & echo $! > {pid_file}\nwait\n')
+    script.chmod(0o755)
+    other = subprocess.Popen([str(script)], start_new_session=True)
+    threading.Thread(target=other.wait, daemon=True).start()
+    time.sleep(0.5)
+    assert external.stop([other.pid], 1.0) == ''
+    assert not alive(int(pid_file.read_text()))
+
+
+def test_stop_external_ends_a_child_that_the_launch_starts_again(tmp_path):
+    script = tmp_path / 'respawn_launch.sh'
+    pid_file = tmp_path / 'children'
+    # The child ends on SIGINT, as a node does; the launcher ignores it and starts it again.
+    child = ('import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); '
+             'time.sleep(600)')
+    script.write_text("#!/bin/sh\ntrap '' INT\n"
+                      f'while true; do "{sys.executable}" -c "{child}" & '
+                      f'echo $! >> {pid_file}; wait; done\n')
+    script.chmod(0o755)
+    other = subprocess.Popen([str(script)], start_new_session=True)
+    threading.Thread(target=other.wait, daemon=True).start()
+    time.sleep(0.5)
+    assert external.stop([other.pid], 2.0) == ''
+    children = [int(pid) for pid in pid_file.read_text().split()]
+    assert len(children) > 1 and not any(alive(pid) for pid in children)
