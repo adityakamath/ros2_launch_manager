@@ -55,9 +55,14 @@ def until(m, state, timeout=40.0):
 def alive(pid):
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
+    # In a container without an init process, an ended orphan stays as a zombie.
+    try:
+        with open(f'/proc/{pid}/stat') as stream:
+            return stream.read().rsplit(')', 1)[1].split()[0] != 'Z'
+    except FileNotFoundError:
+        return True
 
 
 def test_start_and_stop(tmp_path):
