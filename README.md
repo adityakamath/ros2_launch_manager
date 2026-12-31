@@ -4,7 +4,6 @@
 [![CI](https://github.com/adityakamath/ros2_launch_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/adityakamath/ros2_launch_manager/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-Linux_%7C_macOS-lightgrey)](#set-it-up-and-try-it)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/Website-kamathrobotics.com-informational)](https://kamathrobotics.com)
 
 Start and stop a configured list of launch files from any ROS 2 client: a web page, a button, a script or a phone.
 

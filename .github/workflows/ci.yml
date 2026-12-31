@@ -24,7 +24,14 @@ jobs:
         run: |
           apt-get update
           apt-get upgrade -y
-          rosdep update --include-eol-distros  # Kilted is end of life
+          # Kilted is end of life. raw.githubusercontent.com sometimes answers 503 and rosdep update then
+          # exits 1 although nothing is wrong with the code, so try again a few times.
+          ok=
+          for i in 1 2 3 4 5; do
+            rosdep update --include-eol-distros && ok=1 && break
+            sleep $((i * 15))
+          done
+          [ -n "$ok" ]
           rosdep install --from-paths src -y --ignore-src --rosdistro ${{ matrix.ros_distro }}
 
       - name: Build and test
