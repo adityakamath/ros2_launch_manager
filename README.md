@@ -182,7 +182,7 @@ A client can only select a listed choice. The manager adds `<arg>:=<value>` to t
 | Parameter | Meaning |
 |---|---|
 | `choices` | a fixed list |
-| `dirs_in`, `required_file` | or: each folder in `dirs_in` that contains `required_file` |
+| `dirs_in`, `required_file` | or: each folder in `dirs_in` that contains `required_file`. `~` and `$VAR` are expanded, so a path can follow a workspace (`$WS/maps`); set the variable in the service with `cli install --env WS=...` |
 | `arg` | launch argument name (default: the option name) |
 | `default` | first value (default: none, so a client must choose) |
 | `upload.files` | accept new folders made of exactly these files (needs `dirs_in`) |
